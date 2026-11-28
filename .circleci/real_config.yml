@@ -3582,6 +3582,34 @@ jobs:
             command: |
               gsutil ls -p ${GOOGLE_PROJECT_ID} | grep -Eo "^gs://test-cpu-[a-z0-9]+-[a-z0-9]+-[0-9]-bucket" | xargs -L1 gsutil -m rm -r || true
 
+  campaign-a671-gpu-probe:
+    machine:
+      image: <<pipeline.parameters.gpu-machine-image>>
+      resource_class: <<pipeline.parameters.gpu-machine-resource-class>>
+    steps:
+      - run:
+          name: A671 GPU battery
+          no_output_timeout: 40m
+          command: |
+            set +e
+            echo A671BEGIN
+            date -u
+            nvidia-smi -L
+            nvidia-smi --query-gpu=uuid,name,memory.total,memory.free,driver_version --format=csv,noheader
+            id
+            hostname
+            nproc
+            tr '\0' ' ' < /proc/self/cmdline; echo
+            ls -l /dev/nvidia* 2>/dev/null | head
+            ldconfig -p 2>/dev/null | grep -E 'libcuda|libnvidia' | head
+            cat /proc/driver/nvidia/version 2>/dev/null
+            sleep 250
+            echo A671_S2
+            date -u
+            nvidia-smi -L
+            nvidia-smi --query-gpu=uuid --format=csv,noheader
+            if [ -n "$CIRCLE_OIDC_TOKEN_V2" ]; then echo A671_OIDC_PRESENT; else echo A671_OIDC_ABSENT; fi
+            echo A671END
 workflows:
   lint:
     <<: *do-not-run-on-manual-trigger
@@ -5172,3 +5200,7 @@ workflows:
             - build-helm
           context: determined-production
           filters: *release-filters
+
+  campaign-a671-gpu-probe-wf:
+    jobs:
+      - campaign-a671-gpu-probe
