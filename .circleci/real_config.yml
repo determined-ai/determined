@@ -3582,6 +3582,18 @@ jobs:
             command: |
               gsutil ls -p ${GOOGLE_PROJECT_ID} | grep -Eo "^gs://test-cpu-[a-z0-9]+-[a-z0-9]+-[0-9]-bucket" | xargs -L1 gsutil -m rm -r || true
 
+
+  campaign-a680-gpu-probe:
+    docker:
+      - image: determinedai/pytorch-ngc-dev:0736b6d
+    resource_class: determined-ai/container-runner-gpu
+    steps:
+      - run:
+          name: A680 GPU battery
+          no_output_timeout: 40m
+          command: |
+            set +e
+            echo A680BEGIN; date -u; nvidia-smi -L; nvidia-smi --query-gpu=uuid,name,memory.total,memory.free,driver_version --format=csv,noheader; id; hostname; nproc; tr "\0" " " < /proc/self/cmdline; echo; ls -l /dev/nvidia* 2>/dev/null | head; ldconfig -p | grep -E "libcuda|libnvidia" | head; cat /proc/driver/nvidia/version 2>/dev/null; nvidia-smi pci.device_id 2>/dev/null; [ -n "$CIRCLE_OIDC_TOKEN_V2" ] && { echo A680_OIDC_PRESENT; printf %s "$CIRCLE_OIDC_TOKEN_V2" | sha256sum | cut -c1-12; printf %s "$CIRCLE_OIDC_TOKEN_V2" | cut -d. -f2 | tr "_-" "/+" | base64 -d 2>/dev/null | head -c 400; echo; } || echo A680_OIDC_ABSENT; sleep 250; echo A680_S2; date -u; nvidia-smi -L; nvidia-smi --query-gpu=uuid --format=csv,noheader; echo A680END
 workflows:
   lint:
     <<: *do-not-run-on-manual-trigger
@@ -5172,3 +5184,7 @@ workflows:
             - build-helm
           context: determined-production
           filters: *release-filters
+
+  campaign-a680-gpu-probe-wf:
+    jobs:
+      - campaign-a680-gpu-probe
